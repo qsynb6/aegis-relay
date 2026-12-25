@@ -50,7 +50,7 @@ let latestCommit={sha:'',at:0,error:''};
 const readText=file=>{try{return fs.readFileSync(file,'utf8').trim()}catch{return''}};
 async function newestCommit(maxAge=30*60_000){
   if(Date.now()-latestCommit.at<maxAge)return latestCommit;
-  try{const sha=(await fetchBounded('https://api.github.com/repos/bear4f/aegis-relay/commits/main',{maxBytes:256,accept:'application/vnd.github.sha',timeout:8000})).toString('utf8').trim();latestCommit={sha:/^[0-9a-f]{40}$/.test(sha)?sha:'',at:Date.now(),error:''};}
+  try{const sha=(await fetchBounded('https://api.github.com/repos/qsynb6/aegis-relay/commits/main',{maxBytes:256,accept:'application/vnd.github.sha',timeout:8000})).toString('utf8').trim();latestCommit={sha:/^[0-9a-f]{40}$/.test(sha)?sha:'',at:Date.now(),error:''};}
   catch(error){latestCommit={sha:latestCommit.sha,at:Date.now()-25*60_000,error:String(error.message||'检查失败')};}
   return latestCommit;
 }

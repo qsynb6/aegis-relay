@@ -75,7 +75,7 @@ https://emby.example.com/family/<访问密钥>/
 支持 Debian / Ubuntu。安装器会准备 Docker、下载仓库到 `/opt/aegis-relay`、生成独立主密钥、Setup Token 和随机管理路径：
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/bear4f/aegis-relay/main/scripts/bootstrap.sh | sudo sh
+curl -fsSL https://raw.githubusercontent.com/qsynb6/aegis-relay/main/scripts/bootstrap.sh | sudo sh
 ```
 
 安装末尾会引导两步确认并**自动申请证书**（需要域名已解析到本机、放行 TCP 80/443；用 Cloudflare 时首次签证建议先设为 DNS only）：
