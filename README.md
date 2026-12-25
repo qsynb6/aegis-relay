@@ -63,6 +63,11 @@ https://emby.example.com/family/<访问密钥>/
 
 逐版本的改动见 [更新记录](CHANGELOG.md)。
 
+### 本仓库新增修复
+
+- **修复子路径反代 HLS m3u8 根相对路径丢失前缀导致 404**（[PR #67](https://github.com/bear4f/aegis-relay/pull/67)）：针对上游（如 FYMS）返回的 `/emby/api/online-media/...` 等根相对路径，在非 `.aegis-vod` 的 2xx HLS 清单上流式补全当前子路径前缀（跳过 `//` 与已带前缀路径，兼容 `basePath` 去重、CRLF 及 gzip/deflate/br，并限制单行缓冲上限），并将 `/online-media/stream.(ts|m4s|mp4|mkv|webm)` 纳入播放路径识别。
+- **登录与 2FA 防重放、Docker 真实 IP 识别及 SSRF/代理边界安全加固**（[PR #68](https://github.com/bear4f/aegis-relay/pull/68)）：在端口仅绑定宿主机 `127.0.0.1` 或配置 `TRUSTED_PROXIES` 时信任内网网桥网关转发的 `X-Real-IP`；登录改用异步非阻塞 `scrypt`、新增 `LoginGuard` 账号级退避锁、补充 `/setup` 与 `/account/*` 限流并节流 429 审计写盘；TOTP 增加时间步防重放、改密或开启 2FA 自动踢出其他会话、会话限制 7 天绝对上限；`isPrivateIP()` 补全 `100.64.0.0/10` 等保留段，禁用 SVG 面板图标，过滤 WebSocket 101 响应头中的 `aegis_session` Cookie 与 CRLF，并收紧宿主机部署脚本邮箱校验正则。
+
 ---
 
 ## 快速开始
