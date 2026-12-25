@@ -29,6 +29,7 @@ import { SharedDomains } from './shared-domain.js';
 import { ProbeTraffic } from './probe-traffic.js';
 import { PanelAssets } from './panel-assets.js';
 import { DashboardFeed } from './dashboard-feed.js';
+import { botEndpointAllowed, filterBotPatch, isBotApiRequest } from './bot-api.js';
 import { NodeIcons, iconType, isIconName, normalizeLibraryUrl, MAX_CUSTOM_LIBRARIES, MAX_NODE_ICON_BYTES, fetchBounded } from './node-icons.js';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -114,6 +115,7 @@ async function body(req, limit = 32 * 1024) {
 function cookies(req) { return Object.fromEntries(String(req.headers.cookie || '').split(';').map(v=>v.trim().split('=').map(decodeURIComponent)).filter(v=>v.length===2)); }
 function auth(req) { const sid = cookies(req).aegis_session, s = Object.prototype.hasOwnProperty.call(sessions,sid)?sessions[sid]:null; const now = Date.now(); if (!s || s.expires < now || (s.createdAt && now - Number(s.createdAt) > SESSION_MAX_AGE_MS)) { if(sid&&s){delete sessions[sid];store.save()} return null; } s.expires = now + 30 * 60_000; return { sid, ...s }; }
 function requireAuth(req) { const s = auth(req); if (!s) throw Object.assign(new Error('登录已失效，请重新登录'), { status: 401 }); if (!timingEqual(req.headers['x-csrf-token'] || '', s.csrf)) throw Object.assign(new Error('安全校验已失效，请重新登录'), { status: 403 }); return s; }
+const BOT_API_TOKEN = String(process.env.BOT_API_TOKEN || '').trim();
 function routeUpstreams(r) { return r.upstreams?.length?r.upstreams:(r.upstream?[r.upstream]:[]); }
 function cleanProfile(value = {}) {
   const out={enabled:value.enabled===true};
@@ -308,7 +310,9 @@ async function api(req, res, rel, cookiePath = cfg.adminPath) {
   if (req.method === 'GET' && rel.startsWith('/node-icons/')) { if(!auth(req)) return json(res,401,{error:'登录已失效，请重新登录'}); const name=rel.slice(12),body=nodeIcons.read(name); if(!body) return json(res,404,{error:'not found'}); res.writeHead(200,headers({'content-type':iconType(name),'cache-control':'private, max-age=31536000, immutable','content-length':body.length})); return res.end(body); }
   const thumb=req.method==='GET'&&rel.match(/^\/icon-libraries\/([a-z0-9]{1,12})\/(\d{1,5})$/);
   if (thumb) { if(!auth(req)) return json(res,401,{error:'登录已失效，请重新登录'}); const lib=iconLibraries().find(l=>l.id===thumb[1]); if(!lib) return json(res,404,{error:'not found'}); const img=await nodeIcons.image(lib,Number(thumb[2])); res.writeHead(200,headers({'content-type':img.type,'cache-control':'private, max-age=86400','content-length':img.body.length})); return res.end(img.body); }
-  const session = requireAuth(req);
+  const botAuth = isBotApiRequest(req, BOT_API_TOKEN);
+  if (botAuth && !botEndpointAllowed(req.method, rel)) return json(res, 403, { error: 'bot token scope denied' });
+  const session = botAuth ? { sid: 'bot', csrf: '', bot: true } : requireAuth(req);
   const admin=()=>store.data.admin;
   const otpUri=secret=>`otpauth://totp/${encodeURIComponent(`AegisRelay:${admin().username}`)}?secret=${secret}&issuer=AegisRelay&digits=6&period=30`;
   if (req.method === 'GET' && rel === '/account') return json(res,200,{username:admin().username,totpEnabled:!!admin().totpSecret,recoveryRemaining:(admin().recoveryDigests||[]).length});
@@ -453,7 +457,7 @@ async function api(req, res, rel, cookiePath = cfg.adminPath) {
     if(req.method==='DELETE'){if(agent.id===LOCAL_AGENT_ID)return json(res,409,{error:'the local agent cannot be deleted'});store.data.agents=store.data.agents.filter(item=>item!==agent);store.data.deployments=store.data.deployments.filter(item=>item.agentId!==agent.id);store.audit('agent.deleted',ip(req),agent.id);agentApi.invalidate();return json(res,200,{ok:true});}
   }
   const m=rel.match(/^\/routes\/([^/]+)$/); if(m){const r=store.data.routes.find(x=>x.id===m[1]);if(!r)return json(res,404,{error:'not found'});
-    if(req.method==='PATCH'){const b=await body(req);
+    if(req.method==='PATCH'){const rawB=await body(req);const b=botAuth?filterBotPatch(rawB):rawB;
       // Everything that can reject the request is checked before the node is touched, so a 4xx never
       // leaves a half-applied edit behind for the next save or the periodic flush to persist.
       const nextAlias=b.alias!==undefined?checkedAlias(b.alias):undefined;if(nextAlias!==undefined&&store.data.routes.some(x=>x!==r&&x.alias===nextAlias))return json(res,409,{error:'alias already exists'});
