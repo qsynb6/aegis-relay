@@ -746,6 +746,10 @@ b.lat{display:inline-flex;align-items:center;justify-content:flex-end;gap:8px;wh
 .channel-actions .btn{height:30px;font-size:13px}
 .channel-add{display:flex;gap:8px;margin-top:10px}
 .channel-add input{flex:1}
+.channel-create{flex-wrap:wrap}
+.channel-create input{min-width:150px}
+.channel-create #channel-key{flex:1.4 1 190px}
+.channel-create .btn{flex-shrink:0}
 
 /* ---------- icon picker ---------- */
 .icon-modal-card{width:min(720px,100%)}
@@ -911,6 +915,8 @@ b.lat{display:inline-flex;align-items:center;justify-content:flex-end;gap:8px;wh
   .table-search{width:100%}
   .totp-enroll{flex-direction:column;align-items:flex-start}
   .channel-row{flex-direction:column;align-items:stretch}
+  .channel-create{flex-direction:column}
+  .channel-create input,.channel-create #channel-key{flex:none;width:100%}
   .access-node-head{flex-wrap:wrap;gap:8px 14px}
   .access-node-name{flex:1 1 calc(100% - 90px)}
   .chan-name{flex:1 1 calc(100% - 40px)}

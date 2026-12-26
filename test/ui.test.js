@@ -264,3 +264,15 @@ test('the overview names what needs attention, lists stay short, and phones see 
   assert.match(css,/\.traffic-sheet tr\.open td\[data-l\]\{display:block\}/);
   const rateText=eval(js.match(/const rateText=(.*);\n/)[1]);assert.deepEqual([0,.0003,.016,.2912,.9999,12.34,250,1500].map(v=>rateText(v,true)),['0 Mbps','0.3 Kbps','16 Kbps','291 Kbps','1.0 Mbps','12.3 Mbps','250 Mbps','1.50 Gbps']);
 });
+
+test('distribution channels accept custom connection keys on creation and rotation with collision checks',()=>{
+  const html=fs.readFileSync(new URL('../web/index.html',import.meta.url),'utf8'),js=fs.readFileSync(new URL('../web/app.js',import.meta.url),'utf8'),server=fs.readFileSync(new URL('../src/server.js',import.meta.url),'utf8');
+  assert.match(html,/id="channel-key"[^>]*pattern="\[A-Za-z0-9_-\]\{8,64\}"/);
+  assert.match(js,/accessKey:value\('#channel-key'\)\.trim\(\)/);
+  assert.match(js,/rotate-chan/);
+  assert.match(js,/askConnectionKey\(\)/);
+  assert.match(js,/\/routes\/\$\{route\.id\}\/channels\/\$\{cid\}/);
+  assert.match(server,/verifyRouteToken\(r,channel\.accessKey,key\)/);
+  assert.match(server,/b\.accessKey!==undefined/);
+  assert.match(server,/matchRouteChannel\(r,nextKey,key\)/);
+});
