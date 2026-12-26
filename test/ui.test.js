@@ -275,4 +275,7 @@ test('distribution channels accept custom connection keys on creation and rotati
   assert.match(server,/verifyRouteToken\(r,channel\.accessKey,key\)/);
   assert.match(server,/b\.accessKey!==undefined/);
   assert.match(server,/matchRouteChannel\(r,nextKey,key\)/);
+  assert.match(js,/function syncAccessKeyField/);
+  assert.match(js,/更换密码请用下方“更换密码”/);
+  assert.doesNotMatch(js,/如需更换密码请用列表中的“密码”按钮/);
 });
