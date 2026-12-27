@@ -279,3 +279,15 @@ test('distribution channels accept custom connection keys on creation and rotati
   assert.match(js,/更换密码请用下方“更换密码”/);
   assert.doesNotMatch(js,/如需更换密码请用列表中的“密码”按钮/);
 });
+
+test('KPI tooltips clamp to viewport, alias errors are localized, and mobile layout rules are wired',()=>{
+  const html=fs.readFileSync(new URL('../web/index.html',import.meta.url),'utf8'),css=fs.readFileSync(new URL('../web/style.css',import.meta.url),'utf8'),js=fs.readFileSync(new URL('../web/app.js',import.meta.url),'utf8'),sec=fs.readFileSync(new URL('../src/security.js',import.meta.url),'utf8');
+  assert.match(html,/viewport-fit=cover/);
+  assert.match(css,/\.stats \.kpi:last-child \.tip-text\{left:auto;right:0\}/);
+  assert.match(css,/--tip-shift/);
+  assert.match(css,/\.field-invalid/);
+  assert.match(js,/function positionTip/);
+  assert.match(js,/function markInvalid/);
+  assert.match(js,/请填写客户端短路径/);
+  assert.match(sec,/客户端短路径必须为 1–32 位小写字母、数字、下划线或连字符/);
+});

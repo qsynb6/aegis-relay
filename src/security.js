@@ -104,7 +104,7 @@ export function isPrivateIP(ip) {
 
 export function cleanAlias(v) {
   v = String(v || '').toLowerCase();
-  if (!/^[a-z0-9][a-z0-9_-]{0,31}$/.test(v)) throw new Error('alias must be 1-32 lowercase letters, digits, _ or -');
+  if (!/^[a-z0-9][a-z0-9_-]{0,31}$/.test(v)) throw new Error('客户端短路径必须为 1–32 位小写字母、数字、下划线或连字符');
   return v;
 }
 
