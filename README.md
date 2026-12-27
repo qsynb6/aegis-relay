@@ -63,8 +63,14 @@ https://emby.example.com/family/<访问密钥>/
 
 逐版本的改动见 [更新记录](CHANGELOG.md)。
 
-### 本仓库新增修复
+### 本仓库新增功能与修复
 
+- **更新脚本兼容自定义 Nginx 站点并修复回滚残留软链接**：检测到 `/etc/nginx/sites-enabled/` 中已有其他站点定义 `upstream aegis_relay_backend` 时自动跳过重写 `aegis-relay.conf`；配置校验或签证失败回滚时同步移除本次新建的软链接与文件。
+- **修复「起播耗时」浮窗截断、校验提示中文化与手机端适配优化**：桌面端最右 KPI 浮窗右对齐并动态钳制视口边界，手机端支持点击 `ⓘ` 开关气泡；节点短路径报错全部中文化，提交前自动校验并聚焦红框高亮；补齐 `viewport-fit=cover`、iOS 安全区适配、16px 输入框防放大及全站窄屏排版优化。
+- **分发通道支持自定义连接密码与直接更换密码**：添加分发通道时支持输入 `8–64` 位自定义连接密码（留空随机生成）；每个通道（含默认通道）新增「更换密码」并校验同节点密码不冲突；编辑已开启密码的节点时自动禁用顶部冗余密码框并更新提示语。
+- **可选的最小权限内网 `BOT_API_TOKEN` 鉴权通道**（默认关闭）：留空或 `< 32` 位时完全关闭；仅放行直连内网/回环地址（不信代理头），恒定时间校验 `x-aegis-bot-token`，仅开放白名单接口与受限 `PATCH /routes/:id` 字段，高危接口一律 `403`。
+- **修复故障诊断中 HTTPS 证书误报「未验证」**（[PR #69](https://github.com/bear4f/aegis-relay/pull/69)）：在 Node 22 keep-alive socket 解绑前提前捕获 TLS 证书状态、签发方与到期时间。
+- **安装、更新与版本检查地址统一指向本仓库 `qsynb6/aegis-relay`**，更新时保留上述全部自定义功能。
 - **修复子路径反代 HLS m3u8 根相对路径丢失前缀导致 404**（[PR #67](https://github.com/bear4f/aegis-relay/pull/67)）：针对上游（如 FYMS）返回的 `/emby/api/online-media/...` 等根相对路径，在非 `.aegis-vod` 的 2xx HLS 清单上流式补全当前子路径前缀（跳过 `//` 与已带前缀路径，兼容 `basePath` 去重、CRLF 及 gzip/deflate/br，并限制单行缓冲上限），并将 `/online-media/stream.(ts|m4s|mp4|mkv|webm)` 纳入播放路径识别。
 - **登录与 2FA 防重放、Docker 真实 IP 识别及 SSRF/代理边界安全加固**（[PR #68](https://github.com/bear4f/aegis-relay/pull/68)）：在端口仅绑定宿主机 `127.0.0.1` 或配置 `TRUSTED_PROXIES` 时信任内网网桥网关转发的 `X-Real-IP`；登录改用异步非阻塞 `scrypt`、新增 `LoginGuard` 账号级退避锁、补充 `/setup` 与 `/account/*` 限流并节流 429 审计写盘；TOTP 增加时间步防重放、改密或开启 2FA 自动踢出其他会话、会话限制 7 天绝对上限；`isPrivateIP()` 补全 `100.64.0.0/10` 等保留段，禁用 SVG 面板图标，过滤 WebSocket 101 响应头中的 `aegis_session` Cookie 与 CRLF，并收紧宿主机部署脚本邮箱校验正则。
 
