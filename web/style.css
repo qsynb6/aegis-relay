@@ -156,10 +156,10 @@ label>small,.form-grid small{font-weight:400;color:var(--text-3);line-height:1.5
 .sidebar nav button.active{background:var(--rail-ink);color:var(--rail);font-weight:600}
 .sidebar nav button svg,.mobile-menu-panel button svg{width:18px;height:18px;opacity:.75}
 .sidebar nav button.active svg{opacity:1}
-.sidebar-foot{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 10px}
-.security-state{font:12px var(--mono);color:var(--rail-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.sidebar-foot{margin-top:auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:4px 8px;padding:0 6px}
+.security-state{flex:1 1 100%;font:11px/1.45 var(--mono);color:var(--rail-text);white-space:normal;overflow-wrap:anywhere;min-width:0}
 .sidebar .build-id{color:var(--rail-text);opacity:.7}
-.update-dot{margin-left:8px;padding:1px 7px;border:0;border-radius:999px;background:var(--accent);color:var(--on-accent);font:11px var(--font);cursor:pointer}
+.update-dot{margin-left:6px;padding:1px 7px;border:0;border-radius:999px;background:var(--accent);color:var(--on-accent);font:11px var(--font);cursor:pointer;vertical-align:middle}
 .sidebar .update-dot{background:#ffbf73;color:#3a2300}
 .panel-update #panel-update-form:not([hidden]){display:grid;gap:14px;margin-top:14px}
 .panel-update .switch-row small{display:block;margin-top:2px;font-weight:400;color:var(--text-2)}

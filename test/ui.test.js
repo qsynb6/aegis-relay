@@ -302,3 +302,10 @@ test('panel update skips rewriting nginx when a custom site defines aegis_relay_
     assert.match(s,/if \[ "\$LINK_EXISTED" -eq 0 \]; then rm -f "\$LINK"; fi/);
   }
 });
+
+test('sidebar version label displays full dated version and commit hash without ellipsis',()=>{
+  const css=fs.readFileSync(new URL('../web/style.css',import.meta.url),'utf8');
+  assert.match(css,/\.sidebar-foot\{[^}]*flex-wrap:wrap/);
+  assert.match(css,/\.security-state\{[^}]*flex:1 1 100%/);
+  assert.doesNotMatch(css,/\.security-state\{[^}]*text-overflow:ellipsis/);
+});
