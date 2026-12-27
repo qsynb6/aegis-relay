@@ -170,13 +170,26 @@ else
   PROXY_DOMAIN=$(printf '%s' "$PROXY_BASE" | sed -n 's#^https://\([^/:]*\)/\?$#\1#p')
   [ -n "$PROXY_DOMAIN" ] || PROXY_DOMAIN="$PANEL_DOMAIN"
   NGINX_REFRESHED=0
-  if [ -n "$PANEL_DOMAIN" ] && [ -n "$CERT_EMAIL" ]; then
+  CUSTOM_NGINX=0
+  if [ -d /etc/nginx/sites-enabled ]; then
+    for f in /etc/nginx/sites-enabled/*; do
+      [ -e "$f" ] || continue
+      [ "$(basename "$f")" = "aegis-relay.conf" ] && continue
+      if grep -Eq 'upstream[[:space:]]+aegis_relay_backend\b' "$f" 2>/dev/null; then
+        CUSTOM_NGINX=1
+        break
+      fi
+    done
+  fi
+  if [ "$CUSTOM_NGINX" -eq 0 ] && [ -n "$PANEL_DOMAIN" ] && [ -n "$CERT_EMAIL" ]; then
     if [ "$PROXY_DOMAIN" != "$PANEL_DOMAIN" ]; then
       if sh scripts/configure-local-domain.sh "$PROXY_DOMAIN" "$CERT_EMAIL"; then NGINX_REFRESHED=1; fi
     elif sh scripts/configure-domain.sh "$PANEL_DOMAIN" "$CERT_EMAIL"; then NGINX_REFRESHED=1
     fi
   fi
-  if [ "$NGINX_REFRESHED" -eq 1 ]; then
+  if [ "$CUSTOM_NGINX" -eq 1 ]; then
+    echo "AegisRelay 已更新并重新启动；现有密钥与数据保持不变（检测到自定义 Nginx 站点，已跳过自动重写）。"
+  elif [ "$NGINX_REFRESHED" -eq 1 ]; then
     echo "AegisRelay 已更新并重新启动；现有密钥与数据保持不变，Nginx 流媒体调优已同步。"
   else
     echo "AegisRelay 已更新并重新启动，现有密钥与数据保持不变。"

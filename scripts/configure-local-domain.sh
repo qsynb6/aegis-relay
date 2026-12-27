@@ -25,9 +25,18 @@ if [ -n "$PUBLIC_IP" ] && [ -n "$DNS_IP" ] && [ "$PUBLIC_IP" != "$DNS_IP" ]; the
   echo "提示：$PROXY_DOMAIN 可能启用了 CDN/Cloudflare 代理；将继续使用 HTTP-01 验证。"
 fi
 SITE="/etc/nginx/sites-available/aegis-relay.conf"
+LINK="/etc/nginx/sites-enabled/aegis-relay.conf"
+LINK_EXISTED=0
+if [ -e "$LINK" ] || [ -L "$LINK" ]; then LINK_EXISTED=1; fi
+SITE_EXISTED=0
 BACKUP=""
-if [ -f "$SITE" ]; then BACKUP="$SITE.backup.$(date +%Y%m%d%H%M%S)"; cp "$SITE" "$BACKUP"; fi
-restore_site() { if [ -n "$BACKUP" ] && [ -f "$BACKUP" ]; then cp "$BACKUP" "$SITE"; nginx -t >/dev/null 2>&1 && systemctl reload nginx || true; fi; }
+if [ -f "$SITE" ]; then SITE_EXISTED=1; BACKUP="$SITE.backup.$(date +%Y%m%d%H%M%S)"; cp "$SITE" "$BACKUP"; fi
+restore_site() {
+  if [ "$LINK_EXISTED" -eq 0 ]; then rm -f "$LINK"; fi
+  if [ -n "$BACKUP" ] && [ -f "$BACKUP" ]; then cp "$BACKUP" "$SITE"
+  elif [ "$SITE_EXISTED" -eq 0 ]; then rm -f "$SITE"; fi
+  nginx -t >/dev/null 2>&1 && systemctl reload nginx || true
+}
 trap 'restore_site' HUP INT TERM
 cat > "$SITE" <<EOF
 map \$http_upgrade \$aegis_connection_upgrade { default upgrade; '' ''; }
@@ -109,7 +118,7 @@ server {
     }
 }
 EOF
-ln -sfn "$SITE" /etc/nginx/sites-enabled/aegis-relay.conf
+ln -sfn "$SITE" "$LINK"
 rm -f /etc/nginx/sites-enabled/default
 if ! nginx -t; then restore_site; echo "Nginx 双域名配置校验失败，已回滚。" >&2; exit 1; fi
 systemctl enable --now nginx

@@ -291,3 +291,14 @@ test('KPI tooltips clamp to viewport, alias errors are localized, and mobile lay
   assert.match(js,/请填写客户端短路径/);
   assert.match(sec,/客户端短路径必须为 1–32 位小写字母、数字、下划线或连字符/);
 });
+
+test('panel update skips rewriting nginx when a custom site defines aegis_relay_backend and rolls back new symlinks',()=>{
+  const boot=fs.readFileSync(new URL('../scripts/bootstrap.sh',import.meta.url),'utf8'),local=fs.readFileSync(new URL('../scripts/configure-local-domain.sh',import.meta.url),'utf8'),single=fs.readFileSync(new URL('../scripts/configure-domain.sh',import.meta.url),'utf8');
+  assert.match(boot,/CUSTOM_NGINX=0/);
+  assert.match(boot,/upstream\[\[:space:\]\]\+aegis_relay_backend/);
+  assert.match(boot,/已跳过自动重写/);
+  for(const s of [local,single]){
+    assert.match(s,/LINK_EXISTED=0/);
+    assert.match(s,/if \[ "\$LINK_EXISTED" -eq 0 \]; then rm -f "\$LINK"; fi/);
+  }
+});

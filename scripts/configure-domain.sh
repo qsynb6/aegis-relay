@@ -21,8 +21,18 @@ if [ -n "$PUBLIC_IP" ] && [ -n "$DNS_IP" ] && [ "$PUBLIC_IP" != "$DNS_IP" ]; the
   echo "请确认 DNS 已生效，否则证书申请会失败。"
 fi
 SITE="/etc/nginx/sites-available/aegis-relay.conf"
+LINK="/etc/nginx/sites-enabled/aegis-relay.conf"
+LINK_EXISTED=0
+if [ -e "$LINK" ] || [ -L "$LINK" ]; then LINK_EXISTED=1; fi
+SITE_EXISTED=0
 BACKUP=""
-if [ -f "$SITE" ]; then BACKUP="$SITE.backup.$(date +%Y%m%d%H%M%S)"; cp "$SITE" "$BACKUP"; fi
+if [ -f "$SITE" ]; then SITE_EXISTED=1; BACKUP="$SITE.backup.$(date +%Y%m%d%H%M%S)"; cp "$SITE" "$BACKUP"; fi
+restore_site() {
+  if [ "$LINK_EXISTED" -eq 0 ]; then rm -f "$LINK"; fi
+  if [ -n "$BACKUP" ] && [ -f "$BACKUP" ]; then cp "$BACKUP" "$SITE"
+  elif [ "$SITE_EXISTED" -eq 0 ]; then rm -f "$SITE"; fi
+  nginx -t >/dev/null 2>&1 && systemctl reload nginx || true
+}
 cat > "$SITE" <<EOF
 map \$http_upgrade \$aegis_connection_upgrade { default upgrade; '' ''; }
 upstream aegis_relay_backend {
@@ -79,9 +89,9 @@ server {
     }
 }
 EOF
-ln -sfn "$SITE" /etc/nginx/sites-enabled/aegis-relay.conf
+ln -sfn "$SITE" "$LINK"
 if ! nginx -t; then
-  [ -n "$BACKUP" ] && cp "$BACKUP" "$SITE"
+  restore_site
   echo "Nginx 配置校验失败，已回滚。" >&2
   exit 1
 fi
