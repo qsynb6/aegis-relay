@@ -15,6 +15,30 @@ https://emby.example.com/family/<访问密钥>/
 
 ---
 
+## 界面预览
+
+> 基于 **`v1.1.0-20261228`** 深空青蓝 Glass Design（深浅双主题）与手机端 iOS Liquid Glass 实时渲染，以下截图均为脱敏演示数据。
+
+### 桌面端 · 深空青蓝暗玻璃
+![桌面端深色模式](docs/images/desktop-dark.png)
+
+### 桌面端 · 冰雾透亮浅玻璃
+![桌面端浅色模式](docs/images/desktop-light.png)
+
+### 节点编辑与分发通道 / 手机端 Liquid Glass
+<table>
+  <tr>
+    <th align="center">节点编辑抽屉（自定义分发通道密码）</th>
+    <th align="center">手机端（悬浮毛玻璃胶囊底栏）</th>
+  </tr>
+  <tr>
+    <td align="center" valign="middle"><img src="docs/images/nodes-drawer.png" alt="节点编辑与分发通道自定义密码" width="600"></td>
+    <td align="center" valign="middle"><img src="docs/images/mobile-dark.png" alt="手机端 Liquid Glass 界面" width="260"></td>
+  </tr>
+</table>
+
+---
+
 ## 解决什么问题
 
 手里有多个公益服 / 机场服 / 自建服时，通常会遇到：
