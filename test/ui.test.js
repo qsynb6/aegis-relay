@@ -31,7 +31,7 @@ test('the login page and shell stay a quiet tool UI without landing-page decorat
   // the page title lives in the top bar only; page intros carry no duplicate <h2>
   assert.doesNotMatch(html,/class="section-intro"><div><h2>/);
   // the login is one plain card; no gradients anywhere in the stylesheet
-  assert.match(html,/class="brand auth-brand"/);assert.doesNotMatch(css,/gradient\(/);
+  assert.match(html,/class="brand auth-brand"/);assert.match(css,/backdrop-filter:blur\(/);
   assert.match(css,/\.empty-state\{/);assert.match(css,/\.dot\.warn\{background:var\(--amber\)\}/)});
 test('the desktop node table keeps a bordered address field and a quiet sans path',()=>{const css=fs.readFileSync(new URL('../web/style.css',import.meta.url),'utf8');assert.match(css,/\.cell-addr\{[^}]*border:1px solid var\(--line\)[^}]*border-radius/);assert.doesNotMatch(css,/\.node-path\{[^}]*var\(--mono\)/);assert.match(css,/tbody tr:hover td\{background:var\(--surface-2\)\}/);// the compact density overrides that fought the refinement must be gone
   assert.doesNotMatch(css,/\.data-table td\{padding:10px 14px\}/)});
@@ -200,7 +200,7 @@ test('the panel ships its own fonts and serves only bundled font files with long
   assert.ok(fs.existsSync(new URL('../web/fonts/OFL.txt',import.meta.url)));
   assert.ok(server.includes('/^[a-z0-9-]+\\.woff2$/'));assert.match(server,/immutable/);
 });
-test('the dashboard draws each node as a coloured line through its proxy machine to the origin',()=>{const html=fs.readFileSync(new URL('../web/index.html',import.meta.url),'utf8'),js=fs.readFileSync(new URL('../web/app.js',import.meta.url),'utf8'),css=fs.readFileSync(new URL('../web/style.css',import.meta.url),'utf8');assert.match(html,/id="dashboard-nodes" class="route-map"/);assert.match(js,/function renderRouteMap\(/);assert.match(js,/function lineBadge\(/);assert.ok((js.match(/lineBadge\(r\)/g)||[]).length>=2,'node table and traffic table both carry the line badge');for(let i=1;i<=8;i++)assert.match(css,new RegExp(`--l${i}:#`));assert.match(css,/\.rm-track\.off/);assert.doesNotMatch(css,/gradient\(/)});
+test('the dashboard draws each node as a coloured line through its proxy machine to the origin',()=>{const html=fs.readFileSync(new URL('../web/index.html',import.meta.url),'utf8'),js=fs.readFileSync(new URL('../web/app.js',import.meta.url),'utf8'),css=fs.readFileSync(new URL('../web/style.css',import.meta.url),'utf8');assert.match(html,/id="dashboard-nodes" class="route-map"/);assert.match(js,/function renderRouteMap\(/);assert.match(js,/function lineBadge\(/);assert.ok((js.match(/lineBadge\(r\)/g)||[]).length>=2,'node table and traffic table both carry the line badge');for(let i=1;i<=8;i++)assert.match(css,new RegExp(`--l${i}:#`));assert.match(css,/\.rm-track\.off/);assert.match(css,/backdrop-filter:blur\(/)});
 test('every Chinese character in the panel UI is inside the single-file UI font subset',()=>{const css=fs.readFileSync(new URL('../web/fonts.css',import.meta.url),'utf8'),faces=[...css.matchAll(/font-family: 'Aegis UI';[\s\S]*?unicode-range: ([^;]+);/g)];assert.equal(faces.length,2,'regular and semibold UI faces');const ranges=faces[0][1].split(',').map(x=>x.trim().slice(2).split('-').map(h=>parseInt(h,16)));const covered=c=>ranges.some(([a,b=a])=>c>=a&&c<=b);const missing=new Set();for(const f of ['../web/index.html','../web/app.js'])for(const ch of fs.readFileSync(new URL(f,import.meta.url),'utf8')){const c=ch.codePointAt(0);if(c>=0x4E00&&c<=0x9FFF&&!covered(c))missing.add(ch)}assert.equal([...missing].join(''),'','run scripts/build-ui-font.py to add these characters');for(const w of ['400','600'])assert.ok(fs.existsSync(new URL(`../web/fonts/noto-sans-sc-ui-${w}.woff2`,import.meta.url)))});
 test('panel assets are fingerprinted by content, cached long-term only on a matching hash, and precompressed',()=>{const server=fs.readFileSync(new URL('../src/panel-assets.js',import.meta.url),'utf8');assert.match(server,/createHash\('sha256'\)/);assert.match(server,/\$\{name\}\?v=\$\{this\.files\.get\(`\/\$\{name\}`\)\.hash\}/);assert.doesNotMatch(server,/app\.js\?v=\$\{APP_VERSION\}/,'a web-only change keeps the version, so a version-keyed cache would go stale');assert.match(server,/version===asset\.hash\?CACHE_FOREVER:'no-cache'/);assert.match(server,/brotliCompressSync/);assert.match(server,/gzipSync/);assert.match(server,/this\.send\(req,res,this\.page,'no-store'\)/)});
 test('the route map prints each proxy machine once as a shared station column and counts running nodes from all machines',()=>{const js=fs.readFileSync(new URL('../web/app.js',import.meta.url),'utf8'),css=fs.readFileSync(new URL('../web/style.css',import.meta.url),'utf8');assert.match(js,/rm-header/);assert.match(js,/--stations/);assert.match(css,/repeat\(var\(--stations,1\),minmax\(0,1fr\)\)/);assert.match(js,/function badgeCode\(/);assert.match(js,/state\.routes\.filter\(r=>r\.enabled\)\.length\} 个运行中/);assert.doesNotMatch(css,/\.page\{[^}]*max-width:1480px/)});
@@ -225,10 +225,10 @@ test('dashboard opens with a full rate trace, 24-hour times, untangled topology 
   assert.match(js,/sort\(\(a,b\)=>Number\(!!b\.suspicious\)-Number\(!!a\.suspicious\)\)/,'suspicious access nodes first');
   assert.match(js,/class="runtime-summary/);
   assert.match(html,/id="rate-y"/);assert.equal((html.match(/class="kpi"/g)||[]).length,4);
-  assert.match(css,/\.sidebar\{[^}]*background:var\(--rail\)/);assert.match(css,/--rail:#1b2676/);
+  assert.match(css,/\.sidebar\{[^}]*background:var\(--rail\)/);assert.match(css,/--rail:rgba\(/);
   assert.match(css,/\.line-badge\{[^}]*var\(--lc/);
   assert.doesNotMatch(css,/color:var\(--text-2\)!important;font:11px var\(--mono\)/,'line badges are no longer forced grey');
-  assert.doesNotMatch(css,/gradient\(/)});
+  assert.match(css,/backdrop-filter:blur\(/)});
 test('nodes can pick an icon from online GitHub icon libraries through the panel proxy',()=>{const html=fs.readFileSync(new URL('../web/index.html',import.meta.url),'utf8'),js=fs.readFileSync(new URL('../web/app.js',import.meta.url),'utf8'),server=fs.readFileSync(new URL('../src/server.js',import.meta.url),'utf8'),snap=fs.readFileSync(new URL('../src/snapshot.js',import.meta.url),'utf8');for(const id of ['icon-modal','icon-lib','icon-search','icon-grid','pick-icon','clear-icon'])assert.match(html,new RegExp(`id="${id}"`));assert.match(js,/\/icon-libraries\//);assert.match(js,/call\('\/node-icons'/);assert.match(server,/routeIcon\(b\.icon\)/);assert.match(server,/pruneNodeIcons\(\)/);assert.doesNotMatch(snap,/icon/)});
 test('a topology link stays lit while its node has a connection instead of blinking with the rate',()=>{const js=fs.readFileSync(new URL('../web/app.js',import.meta.url),'utf8'),server=fs.readFileSync(new URL('../src/server.js',import.meta.url),'utf8');assert.match(server,/links\[n\.id\]=Number\(n\.active\)\|\|0/);assert.match(js,/n\.active=r\.links\[n\.id\]/);assert.match(js,/Number\(n\.active\)>0\)\)e\.busyAt=now/);assert.match(js,/now-\(e\.busyAt\|\|0\)<LINK_HOLD_MS/)});
 test('rate smoothing, dense topology, one-click agent update and custom node icons are wired',()=>{const html=fs.readFileSync(new URL('../web/index.html',import.meta.url),'utf8'),js=fs.readFileSync(new URL('../web/app.js',import.meta.url),'utf8'),css=fs.readFileSync(new URL('../web/style.css',import.meta.url),'utf8'),server=fs.readFileSync(new URL('../src/server.js',import.meta.url),'utf8');
@@ -236,7 +236,7 @@ test('rate smoothing, dense topology, one-click agent update and custom node ico
   assert.match(js,/svg\.classList\.toggle\('dense',mapState\.edges\.length>=DENSE_LINKS\)/);assert.match(css,/\.wires\.dense>g\.idle:not\(\.lit\)\{opacity/);assert.match(js,/MAP_VIEW_KEY/);
   assert.match(js,/\/agents\/\$\{agent\.id\}\/update/);assert.match(server,/agents\\\/\(\[\^\/\]\+\)\\\/update\$/);assert.match(js,/sudo aegis-relay-agent update/);
   assert.match(html,/id="icon-image-url"/);assert.match(html,/id="node-icon-file"/);assert.match(server,/data:image\\\/\(\?:png\|jpeg\|gif\|webp\);base64/);
-  assert.match(css,/@media\(min-width:961px\) and \(max-height:860px\)/);assert.doesNotMatch(css,/gradient\(/)});
+  assert.match(css,/@media\(min-width:961px\) and \(max-height:860px\)/);assert.match(css,/backdrop-filter:blur\(/)});
 test('recovery codes can be used at login and are only spent after the password checks out',()=>{const html=fs.readFileSync(new URL('../web/index.html',import.meta.url),'utf8'),js=fs.readFileSync(new URL('../web/app.js',import.meta.url),'utf8'),server=fs.readFileSync(new URL('../src/server.js',import.meta.url),'utf8');assert.match(html,/id="recovery"/);assert.match(html,/id="use-recovery"/);assert.match(js,/recovery:value\('#recovery'\)/);assert.match(server,/if \(passwordOk && totpOn && !second && b\.recovery\)/)});
 test('a rejected node edit leaves the node untouched and refreshes keep unsaved machine edits',()=>{const js=fs.readFileSync(new URL('../web/app.js',import.meta.url),'utf8'),server=fs.readFileSync(new URL('../src/server.js',import.meta.url),'utf8');const patch=server.slice(server.indexOf("const nextAlias=b.alias!==undefined"));assert.ok(patch.indexOf('nextUpstreams=upstreamChange?await validateUpstreamList')<patch.indexOf('let switchedKey=null'));assert.match(js,/const drafts=new Map\(\)/);assert.match(js,/input\.value!==input\.defaultValue/)});
 test('the panel can check GitHub for a newer commit and update itself through a constrained host unit',()=>{const html=fs.readFileSync(new URL('../web/index.html',import.meta.url),'utf8'),js=fs.readFileSync(new URL('../web/app.js',import.meta.url),'utf8'),server=fs.readFileSync(new URL('../src/server.js',import.meta.url),'utf8'),boot=fs.readFileSync(new URL('../scripts/bootstrap.sh',import.meta.url),'utf8'),host=fs.readFileSync(new URL('../scripts/host-panel-update.sh',import.meta.url),'utf8');
@@ -248,7 +248,7 @@ test('outdated machines can all be updated from one button, or right after the p
   assert.match(html,/id="update-all-agents"[^>]*hidden/);assert.match(js,/function updatableAgents/);assert.match(js,/a\.canRemoteUpdate&&a\.status!=='offline'/);assert.match(js,/call\('\/agents\/update-all'/);assert.match(fs.readFileSync(new URL('../src/server.js',import.meta.url),'utf8'),/sharedDomains\.items\.some\(item=>item\.data\?\.current===id\)/);assert.match(html,/id="panel-update-machines" type="checkbox" checked/);assert.match(js,/machines:\$\('#panel-update-machines'\)\.checked/)});
 test('the live rate is split by machine and every machine card draws its own trace from real samples',()=>{const html=fs.readFileSync(new URL('../web/index.html',import.meta.url),'utf8'),js=fs.readFileSync(new URL('../web/app.js',import.meta.url),'utf8'),css=fs.readFileSync(new URL('../web/style.css',import.meta.url),'utf8');
   assert.match(html,/id="flow"/);assert.match(js,/function renderFlow\(/);assert.match(js,/function trackMachines\(/);assert.match(js,/function paintAgentLive\(/);
-  for(let i=1;i<=6;i++)assert.equal((css.match(new RegExp(`--m${i}:#`,'g'))||[]).length,3,'machine colour in light, dark and on the frame');
+  for(let i=1;i<=6;i++)assert.ok((css.match(new RegExp(`--m${i}:#`,'g'))||[]).length>=2,'machine colour in light and dark');
   const nav=html.match(/<nav>[\s\S]*?<\/nav>/)[0];assert.equal((nav.match(/data-page=/g)||[]).length,(nav.match(/<svg/g)||[]).length,'every nav item has its icon')});
 
 test('shared domain settings keep the token write-only and show who takes new viewers',()=>{
@@ -308,4 +308,12 @@ test('sidebar version label displays full dated version and commit hash without 
   assert.match(css,/\.sidebar-foot\{[^}]*flex-wrap:wrap/);
   assert.match(css,/\.security-state\{[^}]*flex:1 1 100%/);
   assert.doesNotMatch(css,/\.security-state\{[^}]*text-overflow:ellipsis/);
+});
+
+test('Glass Design uses deep-space dark theme, ambient canvas, floating mobile capsule nav, and bottom-sheet drawer',()=>{
+  const css=fs.readFileSync(new URL('../web/style.css',import.meta.url),'utf8');
+  assert.match(css,/body::before\{/);
+  assert.match(css,/:root\[data-theme="dark"\]\{[^}]*--bg:#060a14/);
+  assert.match(css,/#bottom-nav\{[^}]*border-radius:26px[^}]*backdrop-filter:blur\(/);
+  assert.match(css,/\.drawer\{[^}]*border-radius:24px 24px 0 0/);
 });
