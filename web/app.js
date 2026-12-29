@@ -1196,7 +1196,7 @@ async function loadPanelUpdate(fresh=false){
     failed?`上次更新失败：${d.status.message}`:
     !d.ready?'在面板机器执行一次 sudo aegis-relay update 后，就可以在这里一键更新。':
     d.available?`GitHub 上有新版本（${d.latest.slice(0,7)}），当前 ${d.current.slice(0,7)}。`:
-    d.current&&d.latest?`当前 ${d.current.slice(0,7)}，已是最新。`:(d.checkError?`暂时无法检查新版本：${d.checkError}`:'无法确定当前安装的版本，仍可直接更新到最新。'));
+    d.current&&d.latest?`当前 ${d.current.slice(0,7)}，已是最新${d.docsOnly?`（GitHub ${d.latest.slice(0,7)} 不含代码改动）`:''}。`:(d.checkError?`暂时无法检查新版本：${d.checkError}`:'无法确定当前安装的版本，仍可直接更新到最新。'));
   const note=rolloutText(d.rollout);$('#rollout-hint').hidden=!note;write($('#rollout-hint'),note);
   $('#panel-update-form').hidden=!d.ready||working||rolling;write($('#panel-update-btn'),d.available?'更新':d.behind?`更新 ${d.behind} 台代理机器`:'重新检查并更新');
   if(working)waitForPanelRestart(d.build);

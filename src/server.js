@@ -30,6 +30,7 @@ import { ProbeTraffic } from './probe-traffic.js';
 import { PanelAssets } from './panel-assets.js';
 import { DashboardFeed } from './dashboard-feed.js';
 import { botEndpointAllowed, filterBotPatch, isBotApiRequest } from './bot-api.js';
+import { createUpdateChecker } from './panel-update.js';
 import { NodeIcons, iconType, isIconName, normalizeLibraryUrl, MAX_CUSTOM_LIBRARIES, MAX_NODE_ICON_BYTES, fetchBounded } from './node-icons.js';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -47,17 +48,16 @@ const nodeIcons = new NodeIcons({ dir: path.join(path.dirname(cfg.dataFile), 'no
 // (data/host-panel-update-ready) runs the official update when the panel drops an id-only request.
 // The newest commit on GitHub main is looked up at most every 30 minutes.
 const DATA_DIR=path.dirname(cfg.dataFile),PANEL_UPDATE={request:path.join(DATA_DIR,'host-panel-update-request.json'),status:path.join(DATA_DIR,'host-panel-update-status.json'),ready:path.join(DATA_DIR,'host-panel-update-ready'),commit:path.join(DATA_DIR,'panel-commit')};
-let latestCommit={sha:'',at:0,error:''};
 const readText=file=>{try{return fs.readFileSync(file,'utf8').trim()}catch{return''}};
+const updateChecker=createUpdateChecker({fetch:fetchBounded,readCurrent:()=>readText(PANEL_UPDATE.commit)});
 async function newestCommit(maxAge=30*60_000){
-  if(Date.now()-latestCommit.at<maxAge)return latestCommit;
-  try{const sha=(await fetchBounded('https://api.github.com/repos/qsynb6/aegis-relay/commits/main',{maxBytes:256,accept:'application/vnd.github.sha',timeout:8000})).toString('utf8').trim();latestCommit={sha:/^[0-9a-f]{40}$/.test(sha)?sha:'',at:Date.now(),error:''};}
-  catch(error){latestCommit={sha:latestCommit.sha,at:Date.now()-25*60_000,error:String(error.message||'检查失败')};}
-  return latestCommit;
+  return updateChecker.check(maxAge);
 }
 function panelUpdateState(){
-  const current=readText(PANEL_UPDATE.commit);let status=null;try{const v=JSON.parse(readText(PANEL_UPDATE.status)||'null');if(v&&typeof v==='object')status={requestId:String(v.requestId||'').slice(0,80),state:['pending','applying','active','failed'].includes(v.state)?v.state:'failed',message:String(v.message||'').slice(0,500),updatedAt:String(v.updatedAt||'').slice(0,40)}}catch{}
-  return{current:/^[0-9a-f]{40}$/.test(current)?current:'',latest:latestCommit.sha,checkError:latestCommit.error,available:!!latestCommit.sha&&!!current&&latestCommit.sha!==current,rollout:rollout.view(),behind:rollout.behind().length,ready:fs.existsSync(PANEL_UPDATE.ready),pending:fs.existsSync(PANEL_UPDATE.request),status,build:buildId()};
+  const current=readText(PANEL_UPDATE.commit),latestCommit=updateChecker.get();let status=null;try{const v=JSON.parse(readText(PANEL_UPDATE.status)||'null');if(v&&typeof v==='object')status={requestId:String(v.requestId||'').slice(0,80),state:['pending','applying','active','failed'].includes(v.state)?v.state:'failed',message:String(v.message||'').slice(0,500),updatedAt:String(v.updatedAt||'').slice(0,40)}}catch{}
+  const validCurrent=/^[0-9a-f]{40}$/.test(current)?current:'';
+  const docsOnly=!!latestCommit.sha&&!!validCurrent&&latestCommit.sha!==validCurrent&&latestCommit.docsOnly===true;
+  return{current:validCurrent,latest:latestCommit.sha,checkError:latestCommit.error,docsOnly,available:!!latestCommit.sha&&!!validCurrent&&latestCommit.sha!==validCurrent&&!docsOnly,rollout:rollout.view(),behind:rollout.behind().length,ready:fs.existsSync(PANEL_UPDATE.ready),pending:fs.existsSync(PANEL_UPDATE.request),status,build:buildId()};
 }
 const iconLibraries = () => nodeIcons.list(Array.isArray(store.data.settings.iconLibraries)?store.data.settings.iconLibraries:[]);
 const pruneNodeIcons = () => nodeIcons.prune(new Set(store.data.routes.map(r=>r.icon).filter(Boolean)));
