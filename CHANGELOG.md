@@ -4,7 +4,7 @@
 
 ## 1.1.0-20261230
 
-- **安全审计专项加固（同步 `APP-H01` / `APP-M01` / `APP-L01` / `APP-L02` / `APP-L05`）**（面板和代理机器均建议更新）：① **隐藏管理路径收口与防泄露**：`GET /api/status` 移除未鉴权的 `adminPath` 回显；控制面端口仅在 `ADMIN_PATH === '/'` 时挂载根路径管理端，防止绕过随机管理路径与降级命中宽松限流；② **修复 `30x` 重定向与升级连接的字面量 IP SSRF 绕过**：Node.js 对字面量 IP 跳过自定义 `lookup` 回调，现于 `src/proxy.js` 新增 `isBlockedLiteralHost()`，在回源请求、`30x` 重定向、`openResume()` 续拉跟随与 WebSocket 升级 4 处统一拦截内网/回环地址；③ **按 IP 隔离登录退避锁**：新增 `KeyedLoginGuard`（单 IP 连续失败 5 次退避锁定 + 25 次全局兜底），避免恶意请求锁死管理员登录；④ **`POST /panel-update` 补齐限流并改用异步 `verifyPasswordAsync`**；⑤ **宿主机触发脚本拒绝符号链接**：`host-domain-apply.sh` 与 `host-panel-update.sh` 校验 `$REQUEST` 与 `$STATUS` 非符号链接。
+- **安全审计专项加固（同步 `APP-H01` / `APP-M01` / `APP-L01` / `APP-L02` / `APP-L05`）**（面板和代理机器均建议更新）：① **移除未鉴权管理路径泄露并保留根路径正常访问**：`GET /api/status` 移除 `adminPath` 回显，同时保留控制面域名根路径 `/` 正常登录入口；② **修复 `30x` 重定向与升级连接的字面量 IP SSRF 绕过**：Node.js 对字面量 IP 跳过自定义 `lookup` 回调，现于 `src/proxy.js` 新增 `isBlockedLiteralHost()`，在回源请求、`30x` 重定向、`openResume()` 续拉跟随与 WebSocket 升级 4 处统一拦截内网/回环地址；③ **按 IP 隔离登录退避锁**：新增 `KeyedLoginGuard`（单 IP 连续失败 5 次退避锁定 + 25 次全局兜底），避免恶意请求锁死管理员登录；④ **`POST /panel-update` 补齐限流并改用异步 `verifyPasswordAsync`**；⑤ **宿主机触发脚本拒绝符号链接**：`host-domain-apply.sh` 与 `host-panel-update.sh` 校验 `$REQUEST` 与 `$STATUS` 非符号链接。
 
 ## 1.1.0-20261229
 

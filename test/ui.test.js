@@ -327,8 +327,8 @@ test('security audit hardening: hidden adminPath, literal-IP SSRF guard, per-IP 
   const statusLine=server.match(/if \(req\.method === 'GET' && rel === '\/status'\)[^\n]+/)?.[0]||'';
   assert.ok(statusLine,'status route exists');
   assert.doesNotMatch(statusLine,/adminPath/);
-  // Root admin route only mounts on proxy listener when ADMIN_PATH === '/'.
-  assert.match(server,/\(cfg\.adminPath==='\/'&&isRootAdminRequest\(pathname\)\)\?serveAdmin\(req,res,'\/'\)/);
+  // Control-plane root admin access stays available; /api/status must not leak adminPath.
+  assert.match(server,/\(isRootAdminRequest\(pathname\)\?serveAdmin\(req,res,'\/'\)/);
   // Login uses per-IP KeyedLoginGuard.
   assert.match(server,/const loginGuard = new KeyedLoginGuard\(\)/);
   assert.match(server,/loginGuard\.check\(clientIp\)/);
