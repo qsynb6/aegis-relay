@@ -8,6 +8,7 @@ STATUS="$DATA_DIR/host-domain-status.json"
 
 [ "$(id -u)" -eq 0 ] || exit 1
 [ -f "$REQUEST" ] || exit 0
+[ ! -L "$REQUEST" ] || { rm -f "$REQUEST"; exit 1; }
 
 read_field() {
   python3 -c 'import json,sys; value=json.load(open(sys.argv[1],encoding="utf-8")).get(sys.argv[2],""); print(value if isinstance(value,str) else "")' "$REQUEST" "$1"
@@ -20,6 +21,7 @@ printf '%s' "$DOMAIN" | grep -Eq '^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$' || { r
 printf '%s' "$EMAIL" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._%+-]{0,63}@[A-Za-z0-9.-]+\.[A-Za-z]{2,63}$' || { rm -f "$REQUEST"; exit 1; }
 
 write_status() {
+  [ ! -L "$STATUS" ] || rm -f "$STATUS"
   STATE=$1 MESSAGE=$2 CURRENT=${3:-}
   python3 - "$STATUS" "$REQUEST_ID" "$STATE" "$DOMAIN" "$CURRENT" "$MESSAGE" <<'PY'
 import json,sys,datetime,os,tempfile

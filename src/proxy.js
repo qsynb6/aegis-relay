@@ -1,6 +1,7 @@
 import dnsPromises from 'node:dns/promises';
 import http from 'node:http';
 import https from 'node:https';
+import net from 'node:net';
 import { performance } from 'node:perf_hooks';
 import { pipeline } from 'node:stream';
 import { MachineThrottle, StreamPacer, machineLimiter } from './bandwidth.js';
@@ -86,6 +87,12 @@ export function parseUpstreamList(value) {
   if (!values.length) throw new Error('at least one upstream is required');
   if (values.length > 8) throw new Error('a node supports at most 8 upstreams');
   return [...new Set(values)];
+}
+
+export function isBlockedLiteralHost(url, allowPrivate = false) {
+  if (allowPrivate) return false;
+  const literal = String(url?.hostname || '').replace(/^\[|\]$/g, '');
+  return Boolean(net.isIP(literal) && isPrivateIP(literal));
 }
 
 export async function validateUpstream(value, allowPrivate = false) {
@@ -302,6 +309,14 @@ export function makeProxyHandler(routeSource, key, metrics = null) {
       const dynamic=!!(follow||continuation||vod),okMark=dynamic?()=>{}:markSuccess,failMark=dynamic?()=>{}:markFailure;
       const directTarget=(follow&&follow.target)||(continuation&&index===0&&continuation.target)||(vod&&index===0&&vod.target)||null;
       const target=directTarget||joinTarget(targetValue,found.rest,relaySearch), base=new URL(targetValue), requestHeaders={...originalHeaders};
+      if (isBlockedLiteralHost(target, route.allowPrivate)) {
+        if (follow) {
+          if (!finished && !res.headersSent) { finished=true;metricDone?.(follow.fallback.status,0,false);res.writeHead(follow.fallback.status,follow.fallback.headers);res.end(); }
+          return;
+        }
+        if (!finished) { finished=true;metricDone?.(403,0,true);failResponse(res,403,'Forbidden\nupstream resolved to a blocked address'); }
+        return;
+      }
       requestHeaders.host=target.host;
       if (!routeOrigins.has(target.origin)) { delete requestHeaders.authorization; delete requestHeaders.cookie; delete requestHeaders['x-emby-token']; }
       const secure=target.protocol==='https:';
@@ -349,7 +364,7 @@ export function makeProxyHandler(routeSource, key, metrics = null) {
         if (out.location) {
           try {
             const loc=new URL(out.location,target);
-            if(!['http:','https:'].includes(loc.protocol)||loc.username||loc.password)delete out.location;
+            if(!['http:','https:'].includes(loc.protocol)||loc.username||loc.password||isBlockedLiteralHost(loc,route.allowPrivate))delete out.location;
             else {
               // Keep ordinary login/navigation redirects readable. A redirect outside the configured
               // upstream base is wrapped below so the client must return through this relay.
@@ -450,7 +465,7 @@ export function makeProxyHandler(routeSource, key, metrics = null) {
             const resumeStatus=resumeRes.statusCode||0,resumeHeadersOut=cleanResponseHeaders(resumeRes.headers);
             if(!line.same&&REDIRECT_STATUS.has(resumeStatus)&&resumeHeadersOut.location&&hops<MAX_MEDIA_FOLLOW_HOPS){
               resumeRes.destroy();let to;try{to=new URL(resumeHeadersOut.location,at)}catch{return fail(rejected())}
-              if(!['http:','https:'].includes(to.protocol)||to.username||to.password)return fail(rejected());
+              if(!['http:','https:'].includes(to.protocol)||to.username||to.password||isBlockedLiteralHost(to,route.allowPrivate))return fail(rejected());
               settled=true;return resolve(openResume(plan,next,line,tail,hops+1,to));
             }
             if(resumeStatus>=500||resumeStatus===429||resumeStatus===408){ resumeRes.destroy();return fail(new Error(`HTTP ${resumeStatus}`)); }
@@ -641,6 +656,7 @@ export function handleUpgrade(req, socket, head, routeSource, key, metrics=null)
   let vod; try { vod=vodTarget(found,relaySearch); } catch { return socket.destroy(); }
   const targets=vod?[vod.target.href]:orderedTargets(found.route); if(!targets.length)return socket.destroy();
   const target=vod?vod.target:joinTarget(targets[0],found.rest,relaySearch), publicContext=publicRequestContext(req), headers=stripAdminCredentials(strip(req.headers));
+  if(isBlockedLiteralHost(target,found.route.allowPrivate))return socket.destroy();
   delete headers['x-forwarded-for']; delete headers.forwarded; delete headers['x-real-ip']; applyClientProfile(headers,found.route.clientProfile);
   if(publicContext.host)headers['x-forwarded-host']=publicContext.host; headers['x-forwarded-proto']=publicContext.proto;
   headers.host=target.host; headers.connection='Upgrade'; headers.upgrade=req.headers.upgrade;

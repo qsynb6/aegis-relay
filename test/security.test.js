@@ -1,5 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {deriveKey,hashPassword,LoginGuard,verifyPassword,verifyPasswordAsync,newTotpSecret,totp,verifyTotp,verifyTotpStep,isPrivateIP,cleanAlias,tokenDigest} from '../src/security.js';
+import {deriveKey,hashPassword,LoginGuard,KeyedLoginGuard,verifyPassword,verifyPasswordAsync,newTotpSecret,totp,verifyTotp,verifyTotpStep,isPrivateIP,cleanAlias,tokenDigest} from '../src/security.js';
+import {isBlockedLiteralHost} from '../src/proxy.js';
 test('password hashes are salted and verifiable',async()=>{const a=hashPassword('a very long password!'),b=hashPassword('a very long password!');assert.notEqual(a,b);assert.equal(verifyPassword('a very long password!',a),true);assert.equal(verifyPassword('wrong password here',a),false);assert.equal(await verifyPasswordAsync('a very long password!',a),true);assert.equal(await verifyPasswordAsync('wrong password here',a),false);assert.equal(await verifyPasswordAsync('x'.repeat(1025),a),false);assert.throws(()=>hashPassword('x'.repeat(1025)),/1024/)});
 test('TOTP follows RFC 6238 SHA1 vector and rejects replayed steps',()=>{const s='GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',code=totp(s,59000);assert.equal(code,'287082');assert.equal(verifyTotp(newTotpSecret(),'000000',0),false);const step=verifyTotpStep(s,code,59000,null);assert.equal(step,1);assert.equal(verifyTotpStep(s,code,59000,step),null);assert.equal(verifyTotpStep(s,code,60000,step),null)});
 test('private address detection covers RFC 1918, CGNAT, benchmarking, and IPv6 reserved ranges',()=>{for(const ip of ['127.0.0.1','10.1.2.3','100.64.0.1','100.100.100.200','172.16.0.1','192.168.1.2','192.0.0.1','198.18.0.1','::1','0:0:0:0:0:0:0:1','fc00::1','fd00::1','fe80::1','ff02::1','64:ff9b::1'])assert.equal(isPrivateIP(ip),true,`${ip} must be blocked`);for(const pub of ['1.1.1.1','8.8.8.8','100.63.255.255','100.128.0.1','198.51.100.4','203.0.113.9'])assert.equal(isPrivateIP(pub),false,`${pub} must remain public`)});
@@ -43,4 +44,27 @@ test('rate limiter table stays bounded under many distinct keys',()=>{
   const strict=new RateLimiter(2,60_000);
   assert.equal(strict.take('a',0),true);assert.equal(strict.take('a',1),true);assert.equal(strict.take('a',2),false);
   assert.equal(strict.take('a',60_001),true);
+});
+test('keyed login guard isolates attackers per IP with global fallback cap',()=>{
+  const g=new KeyedLoginGuard(3,10_000,60_000,10,30_000,50);
+  g.recordFailure('203.0.113.1',1000);g.recordFailure('203.0.113.1',2000);g.recordFailure('203.0.113.1',3000);
+  assert.equal(g.check('203.0.113.1',4000).allowed,false);
+  assert.equal(g.check('198.51.100.7',4000).allowed,true);
+  g.recordSuccess('203.0.113.1');
+  assert.equal(g.check('203.0.113.1',4000).allowed,true);
+  // Bounded map stays within maxKeys.
+  for(let i=0;i<80;i++)g.recordFailure(`192.0.2.${i}`,5000+i);
+  assert.ok(g.guards.size<=50);
+  // Global cap kicks in after sustained distributed failures.
+  assert.equal(g.check('198.51.100.99',6000).allowed,false);
+});
+test('literal IP SSRF guard blocks loopback, private, and bracketed IPv6 targets unless allowPrivate is true',()=>{
+  assert.equal(isBlockedLiteralHost(new URL('http://127.0.0.1:9080/api/status'),false),true);
+  assert.equal(isBlockedLiteralHost(new URL('http://169.254.169.254/latest/meta-data/'),false),true);
+  assert.equal(isBlockedLiteralHost(new URL('http://10.0.0.5:8096/emby'),false),true);
+  assert.equal(isBlockedLiteralHost(new URL('http://[::1]:9080/'),false),true);
+  assert.equal(isBlockedLiteralHost(new URL('https://[::ffff:127.0.0.1]/'),false),true);
+  assert.equal(isBlockedLiteralHost(new URL('http://127.0.0.1:8096/'),true),false);
+  assert.equal(isBlockedLiteralHost(new URL('https://1.1.1.1/'),false),false);
+  assert.equal(isBlockedLiteralHost(new URL('https://emby.example.com/'),false),false);
 });

@@ -241,7 +241,7 @@ test('recovery codes can be used at login and are only spent after the password 
 test('a rejected node edit leaves the node untouched and refreshes keep unsaved machine edits',()=>{const js=fs.readFileSync(new URL('../web/app.js',import.meta.url),'utf8'),server=fs.readFileSync(new URL('../src/server.js',import.meta.url),'utf8');const patch=server.slice(server.indexOf("const nextAlias=b.alias!==undefined"));assert.ok(patch.indexOf('nextUpstreams=upstreamChange?await validateUpstreamList')<patch.indexOf('let switchedKey=null'));assert.match(js,/const drafts=new Map\(\)/);assert.match(js,/input\.value!==input\.defaultValue/)});
 test('the panel can check GitHub for a newer commit and update itself through a constrained host unit',()=>{const html=fs.readFileSync(new URL('../web/index.html',import.meta.url),'utf8'),js=fs.readFileSync(new URL('../web/app.js',import.meta.url),'utf8'),server=fs.readFileSync(new URL('../src/server.js',import.meta.url),'utf8'),updater=fs.readFileSync(new URL('../src/panel-update.js',import.meta.url),'utf8'),boot=fs.readFileSync(new URL('../scripts/bootstrap.sh',import.meta.url),'utf8'),host=fs.readFileSync(new URL('../scripts/host-panel-update.sh',import.meta.url),'utf8');
   assert.match(html,/id="panel-update-btn"/);assert.match(js,/function loadPanelUpdate/);assert.match(js,/fetch\(`\$\{base\}\/status`\)/);
-  assert.match(server,/rel === '\/panel-update'/);assert.match(server,/verifyPassword\(String\(b\.password\|\|''\),admin\(\)\.passwordHash\)/);assert.match(server,/createUpdateChecker\(/);assert.match(updater,/api\.github\.com\/repos\/\$\{repo\}\/commits\/main/);assert.match(updater,/\/compare\/\$\{current\}\.\.\.\$\{sha\}/);assert.match(updater,/qsynb6\/aegis-relay/);
+  assert.match(server,/rel === '\/panel-update'/);assert.match(server,/accountLimiter\.take\(ip\(req\)\)/);assert.match(server,/verifyPasswordAsync\(String\(b\.password\|\|''\),admin\(\)\.passwordHash\)/);assert.match(server,/createUpdateChecker\(/);assert.match(updater,/api\.github\.com\/repos\/\$\{repo\}\/commits\/main/);assert.match(updater,/\/compare\/\$\{current\}\.\.\.\$\{sha\}/);assert.match(updater,/qsynb6\/aegis-relay/);
   assert.match(boot,/aegis-relay-update\.path/);assert.match(boot,/data\/panel-commit/);assert.match(boot,/host-panel-update-ready/);
   assert.match(host,/rm -f "\$REQUEST"\nprintf/);assert.match(host,/\/usr\/local\/bin\/aegis-relay update/)});
 test('outdated machines can all be updated from one button, or right after the panel itself',()=>{const html=fs.readFileSync(new URL('../web/index.html',import.meta.url),'utf8'),js=fs.readFileSync(new URL('../web/app.js',import.meta.url),'utf8');
@@ -316,4 +316,29 @@ test('Glass Design uses deep-space dark theme, ambient canvas, floating mobile c
   assert.match(css,/:root\[data-theme="dark"\]\{[^}]*--bg:#060a14/);
   assert.match(css,/#bottom-nav\{[^}]*border-radius:26px[^}]*backdrop-filter:blur\(/);
   assert.match(css,/\.drawer\{[^}]*border-radius:24px 24px 0 0/);
+});
+
+test('security audit hardening: hidden adminPath, literal-IP SSRF guard, per-IP login guard, and symlink checks',()=>{
+  const server=fs.readFileSync(new URL('../src/server.js',import.meta.url),'utf8');
+  const proxy=fs.readFileSync(new URL('../src/proxy.js',import.meta.url),'utf8');
+  const domainSh=fs.readFileSync(new URL('../scripts/host-domain-apply.sh',import.meta.url),'utf8');
+  const updateSh=fs.readFileSync(new URL('../scripts/host-panel-update.sh',import.meta.url),'utf8');
+  // GET /status must not echo adminPath to unauthenticated callers.
+  const statusLine=server.match(/if \(req\.method === 'GET' && rel === '\/status'\)[^\n]+/)?.[0]||'';
+  assert.ok(statusLine,'status route exists');
+  assert.doesNotMatch(statusLine,/adminPath/);
+  // Root admin route only mounts on proxy listener when ADMIN_PATH === '/'.
+  assert.match(server,/\(cfg\.adminPath==='\/'&&isRootAdminRequest\(pathname\)\)\?serveAdmin\(req,res,'\/'\)/);
+  // Login uses per-IP KeyedLoginGuard.
+  assert.match(server,/const loginGuard = new KeyedLoginGuard\(\)/);
+  assert.match(server,/loginGuard\.check\(clientIp\)/);
+  assert.match(server,/loginGuard\.recordFailure\(clientIp\)/);
+  assert.match(server,/loginGuard\.recordSuccess\(clientIp\)/);
+  // Literal private/loopback IP SSRF guards in proxy.js.
+  assert.ok((proxy.match(/isBlockedLiteralHost\(/g)||[]).length>=5);
+  // Host trigger scripts reject symlinks for request and status files.
+  for(const s of [domainSh,updateSh]){
+    assert.match(s,/\[ ! -L "\$REQUEST" \] \|\| \{ rm -f "\$REQUEST"; exit 1; \}/);
+    assert.match(s,/\[ ! -L "\$STATUS" \] \|\| rm -f "\$STATUS"/);
+  }
 });

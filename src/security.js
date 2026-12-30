@@ -148,6 +148,58 @@ export class LoginGuard {
   }
 }
 
+export class KeyedLoginGuard {
+  constructor(threshold = 5, baseDelayMs = 15_000, maxDelayMs = 15 * 60_000, globalThreshold = 25, globalMaxDelayMs = 5 * 60_000, maxKeys = 4096) {
+    this.threshold = threshold;
+    this.baseDelayMs = baseDelayMs;
+    this.maxDelayMs = maxDelayMs;
+    this.maxKeys = maxKeys;
+    this.guards = new Map();
+    this.global = new LoginGuard(globalThreshold, baseDelayMs, globalMaxDelayMs);
+  }
+  _prune(now) {
+    if (this.guards.size < this.maxKeys) return;
+    for (const [k, entry] of this.guards) {
+      if (entry.guard.lockedUntil <= now && now - entry.lastAt > this.maxDelayMs) this.guards.delete(k);
+    }
+    for (const [k] of this.guards) {
+      if (this.guards.size < this.maxKeys) break;
+      this.guards.delete(k);
+    }
+  }
+  check(key = 'unknown', now = Date.now()) {
+    const k = String(key || 'unknown');
+    const g = this.global.check(now);
+    const entry = this.guards.get(k);
+    const p = entry ? entry.guard.check(now) : { allowed: true, retryAfter: 0 };
+    if (entry && p.allowed && now - entry.lastAt > this.maxDelayMs) {
+      this.guards.delete(k);
+    }
+    return {
+      allowed: g.allowed && p.allowed,
+      retryAfter: Math.max(g.retryAfter, p.retryAfter),
+    };
+  }
+  recordFailure(key = 'unknown', now = Date.now()) {
+    const k = String(key || 'unknown');
+    this._prune(now);
+    let entry = this.guards.get(k);
+    if (!entry) {
+      entry = { guard: new LoginGuard(this.threshold, this.baseDelayMs, this.maxDelayMs), lastAt: now };
+    }
+    entry.lastAt = now;
+    entry.guard.recordFailure(now);
+    this.guards.delete(k);
+    this.guards.set(k, entry);
+    this.global.recordFailure(now);
+  }
+  recordSuccess(key = 'unknown') {
+    const k = String(key || 'unknown');
+    this.guards.delete(k);
+    this.global.recordSuccess();
+  }
+}
+
 // The panel refuses X-Forwarded-For from clients, but our own Nginx on the same host (or Docker
 // bridge gateway when ports are bound only to 127.0.0.1) sets X-Real-IP. Trust that single hop
 // only when the TCP peer is loopback, an explicitly trusted proxy, or a local private bridge peer

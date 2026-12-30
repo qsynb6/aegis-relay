@@ -2,6 +2,10 @@
 
 按时间倒序。标注「需更新探针」的版本，面板和每台代理机器都要更新；现在两者都可以在面板里一键完成（见 README「更新」）。本仓库自定制版本采用 `基础版本-日期` 格式（如 `1.1.0-20261227`），面板左下角会同时显示版本号与 7 位提交号。
 
+## 1.1.0-20261230
+
+- **安全审计专项加固（同步 `APP-H01` / `APP-M01` / `APP-L01` / `APP-L02` / `APP-L05`）**（面板和代理机器均建议更新）：① **隐藏管理路径收口与防泄露**：`GET /api/status` 移除未鉴权的 `adminPath` 回显；控制面端口仅在 `ADMIN_PATH === '/'` 时挂载根路径管理端，防止绕过随机管理路径与降级命中宽松限流；② **修复 `30x` 重定向与升级连接的字面量 IP SSRF 绕过**：Node.js 对字面量 IP 跳过自定义 `lookup` 回调，现于 `src/proxy.js` 新增 `isBlockedLiteralHost()`，在回源请求、`30x` 重定向、`openResume()` 续拉跟随与 WebSocket 升级 4 处统一拦截内网/回环地址；③ **按 IP 隔离登录退避锁**：新增 `KeyedLoginGuard`（单 IP 连续失败 5 次退避锁定 + 25 次全局兜底），避免恶意请求锁死管理员登录；④ **`POST /panel-update` 补齐限流并改用异步 `verifyPasswordAsync`**；⑤ **宿主机触发脚本拒绝符号链接**：`host-domain-apply.sh` 与 `host-panel-update.sh` 校验 `$REQUEST` 与 `$STATUS` 非符号链接。
+
 ## 1.1.0-20261229
 
 - **面板更新检查跳过纯文档/截图/测试提交**（只需更新面板）：当 GitHub `main` 有新提交时，自动通过 Compare API 核对改动文件路径；若仅涉及 `README.md`、`CHANGELOG.md`、`docs/`、`.github/`、`test/` 等非运行文件，不再显示「有新版本」提示和左下角更新角标，而显示「已是最新（GitHub xxxxxxx 不含代码改动）」。涉及 `src/`、`web/`、`scripts/`、`deploy/`、`package.json`、`Dockerfile*`、`compose*.yml` 或 Compare 查询失败/超过 300 个文件时，仍保守提示更新，避免漏报。

@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { cleanAlias, deriveKey, hashPassword, LoginGuard, newTotpSecret, randomToken, RateLimiter, requestIp, tokenDigest, verifyPassword, verifyPasswordAsync, verifyTotp, verifyTotpStep, timingEqual } from './security.js';
+import { cleanAlias, deriveKey, hashPassword, KeyedLoginGuard, newTotpSecret, randomToken, RateLimiter, requestIp, tokenDigest, verifyPasswordAsync, verifyTotp, verifyTotpStep, timingEqual } from './security.js';
 import { Store } from './store.js';
 import { dropRouteRuntime, getRuntimeStatus, handleUpgrade, makeProxyHandler, RELAY_SERVER_OPTIONS, validateUpstreamList } from './proxy.js';
 import { Metrics } from './metrics.js';
@@ -89,7 +89,7 @@ pruneSessions();
 const loginLimiter = new RateLimiter(6, 5 * 60_000);
 const setupLimiter = new RateLimiter(6, 10 * 60_000);
 const accountLimiter = new RateLimiter(10, 5 * 60_000);
-const loginGuard = new LoginGuard();
+const loginGuard = new KeyedLoginGuard();
 const SESSION_MAX_AGE_MS = 7 * 24 * 60 * 60_000;
 let lastDeniedAuditAt = 0;
 function auditLoginDenied(remoteIp) {
@@ -253,7 +253,7 @@ function accessSnapshot(){
 }
 
 async function api(req, res, rel, cookiePath = cfg.adminPath) {
-  if (req.method === 'GET' && rel === '/status') return json(res, 200, { initialized:!!store.data.admin, adminPath:cfg.adminPath, version:APP_VERSION, build:buildId() });
+  if (req.method === 'GET' && rel === '/status') return json(res, 200, { initialized:!!store.data.admin, version:APP_VERSION, build:buildId() });
   // The panel icon shows on the login screen and as the favicon, both of which render before any session
   // exists. Served no-store (via the default headers): caching it made a freshly saved icon revert to the
   // stale cached value on the next refresh.
@@ -269,7 +269,7 @@ async function api(req, res, rel, cookiePath = cfg.adminPath) {
   }
   if (req.method === 'POST' && rel === '/login') {
     const clientIp = ip(req);
-    const guard = loginGuard.check();
+    const guard = loginGuard.check(clientIp);
     if (!store.data.admin || !loginLimiter.take(clientIp) || !guard.allowed) {
       auditLoginDenied(clientIp);
       return json(res, 429, { error:'try again later' }, guard.retryAfter ? { 'retry-after': String(guard.retryAfter) } : {});
@@ -285,11 +285,11 @@ async function api(req, res, rel, cookiePath = cfg.adminPath) {
       if (recoveryIdx >= 0) second = true;
     }
     if (!passwordOk || !second) {
-      loginGuard.recordFailure();
+      loginGuard.recordFailure(clientIp);
       store.audit('login.failed', clientIp);
       return json(res, 401, { error:'invalid credentials' });
     }
-    loginGuard.recordSuccess();
+    loginGuard.recordSuccess(clientIp);
     let usedRecovery = false;
     if (totpOn && matchedStep !== null) a.lastTotpStep = matchedStep;
     else if (totpOn && recoveryIdx >= 0) { a.recoveryDigests.splice(recoveryIdx, 1); usedRecovery = true; }
@@ -367,7 +367,7 @@ async function api(req, res, rel, cookiePath = cfg.adminPath) {
   }
   if (req.method === 'GET' && rel === '/panel-update') { await newestCommit(/[?&]fresh=1\b/.test(req.url)?15_000:undefined); return json(res,200,panelUpdateState()); }
   if (req.method === 'POST' && rel === '/panel-update') {
-    const b=await body(req);if(!verifyPassword(String(b.password||''),admin().passwordHash)){store.audit('panel.update.denied',ip(req));return json(res,403,{error:'密码不正确'});}
+    if(!accountLimiter.take(ip(req)))return json(res,429,{error:'操作过于频繁，请稍后再试'});const b=await body(req);if(!(await verifyPasswordAsync(String(b.password||''),admin().passwordHash))){store.audit('panel.update.denied',ip(req));return json(res,403,{error:'密码不正确'});}
     if(rollout.active)return json(res,409,{error:'代理机器正在更新，请等它完成'});
     // Already on the newest code: no need to restart the panel only to reach the machines.
     if(b.machines===true){await newestCommit(15_000);const s=panelUpdateState();if(s.current&&s.latest===s.current&&!s.pending){
@@ -493,7 +493,7 @@ function relayFailed(res,err){console.error('[aegis] relay error',err&&err.stack
 const proxy=http.createServer(RELAY_SERVER_OPTIONS,(req,res)=>{
   res.on('error',()=>{});
   let pathname; try{pathname=new URL(req.url,'http://relay.invalid').pathname}catch{return relayFailed(res,new Error('invalid request target'))}
-  try{const role=domainRequestRole({panelHostname,proxyHostname,requestHostname:requestHostname(req)});if(role==='reject')return json(res,421,{error:'misdirected request'});if(role==='proxy'){const out=relay(req,res);if(out&&typeof out.catch==='function')out.catch(err=>relayFailed(res,err));return}if(pathname==='/agent-install.sh'&&req.method==='GET'){res.writeHead(200,headers({'content-type':'text/x-shellscript; charset=utf-8'}));return res.end(agentInstaller)}if(pathname==='/agent-upgrade.sh'&&req.method==='GET'){res.writeHead(200,headers({'content-type':'text/x-shellscript; charset=utf-8'}));return res.end(agentUpgrader)}const out=pathname.startsWith('/api/agent/v1/')?agentApi.handle(req,res):(isRootAdminRequest(pathname)?serveAdmin(req,res,'/'):(role==='control'?json(res,404,{error:'not found'}):relay(req,res)));if(out&&typeof out.catch==='function')out.catch(err=>relayFailed(res,err))}
+  try{const role=domainRequestRole({panelHostname,proxyHostname,requestHostname:requestHostname(req)});if(role==='reject')return json(res,421,{error:'misdirected request'});if(role==='proxy'){const out=relay(req,res);if(out&&typeof out.catch==='function')out.catch(err=>relayFailed(res,err));return}if(pathname==='/agent-install.sh'&&req.method==='GET'){res.writeHead(200,headers({'content-type':'text/x-shellscript; charset=utf-8'}));return res.end(agentInstaller)}if(pathname==='/agent-upgrade.sh'&&req.method==='GET'){res.writeHead(200,headers({'content-type':'text/x-shellscript; charset=utf-8'}));return res.end(agentUpgrader)}const out=pathname.startsWith('/api/agent/v1/')?agentApi.handle(req,res):((cfg.adminPath==='/'&&isRootAdminRequest(pathname))?serveAdmin(req,res,'/'):(role==='control'?json(res,404,{error:'not found'}):relay(req,res)));if(out&&typeof out.catch==='function')out.catch(err=>relayFailed(res,err))}
   catch(err){relayFailed(res,err)}
 });
 proxy.requestTimeout=0;proxy.keepAliveTimeout=75_000;proxy.keepAliveTimeoutBuffer=5_000;proxy.headersTimeout=80_000;

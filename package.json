@@ -1,6 +1,6 @@
 {
   "name": "aegis-relay",
-  "version": "1.1.0-20261229",
+  "version": "1.1.0-20261230",
   "private": true,
   "description": "Privacy-first multi-server Emby reverse proxy panel",
   "type": "module",

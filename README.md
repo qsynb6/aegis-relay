@@ -89,8 +89,9 @@ https://emby.example.com/family/<访问密钥>/
 
 ### 本仓库新增功能与修复
 
-> **分支说明与致谢**：当前版本 **`1.1.0-20261229`**（后续定制更新按 `基础版本-日期` 递增，面板左下角同步显示 `版本号 · 提交号`）。本仓库基于 [bear4f/aegis-relay](https://github.com/bear4f/aegis-relay) 维护与定制，目前已与主仓库存在一定差异。主仓库后续的新功能与修复会根据实际使用情况评估后选择性同步合入（通用修复也会继续按需向上游提交 PR）。**衷心感谢原作者 [bear4f](https://github.com/bear4f) 及所有贡献者的开源开发与维护。**
+> **分支说明与致谢**：当前版本 **`1.1.0-20261230`**（后续定制更新按 `基础版本-日期` 递增，面板左下角同步显示 `版本号 · 提交号`）。本仓库基于 [bear4f/aegis-relay](https://github.com/bear4f/aegis-relay) 维护与定制，目前已与主仓库存在一定差异。主仓库后续的新功能与修复会根据实际使用情况评估后选择性同步合入（通用修复也会继续按需向上游提交 PR）。**衷心感谢原作者 [bear4f](https://github.com/bear4f) 及所有贡献者的开源开发与维护。**
 
+- **安全审计加固（隐藏管理路径收口、字面量 IP SSRF 防护与按 IP 登录锁）**：`/api/status` 不再回显未鉴权的 `adminPath`，控制面仅在 `ADMIN_PATH === '/'` 时挂载根路径管理端；`src/proxy.js` 新增 `isBlockedLiteralHost()` 在回源、`30x` 重定向、续拉与 WebSocket 升级处拦截内网/回环字面量 IP；登录保护改为按 IP 隔离的 `KeyedLoginGuard`（带全局兜底阈值）；`POST /panel-update` 补充限流并改用异步 `verifyPasswordAsync`；宿主机触发脚本拒绝符号链接。
 - **面板更新检查跳过纯文档/截图/测试提交**：自动通过 GitHub Compare API 核对改动文件；仅涉及 `README.md`、`CHANGELOG.md`、`docs/`、`.github/`、`test/` 时不再弹出「有新版本」提示与角标。
 - **全新深空青蓝 Glass Design 界面与手机端 Liquid Glass**：统一沉浸氛围画布 + 悬浮毛玻璃侧栏/顶栏/卡片，重做深空暗玻璃与冰雾浅玻璃双主题（彻底消除深色模式下框架割裂与刺眼纯白按钮），升级手机端悬浮磨砂胶囊底栏与底部上弹毛玻璃抽屉，并保持原有 HTML/JS 结构兼容。
 - **更新脚本兼容自定义 Nginx 站点并修复回滚残留软链接**：检测到 `/etc/nginx/sites-enabled/` 中已有其他站点定义 `upstream aegis_relay_backend` 时自动跳过重写 `aegis-relay.conf`；配置校验或签证失败回滚时同步移除本次新建的软链接与文件。

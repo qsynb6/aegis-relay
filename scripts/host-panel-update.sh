@@ -8,6 +8,7 @@ STATUS="$DATA_DIR/host-panel-update-status.json"
 
 [ "$(id -u)" -eq 0 ] || exit 1
 [ -f "$REQUEST" ] || exit 0
+[ ! -L "$REQUEST" ] || { rm -f "$REQUEST"; exit 1; }
 
 # The request comes from the unprivileged panel container and carries nothing but an id: this unit
 # can only ever run the same official update as `sudo aegis-relay update`, never anything the
@@ -17,6 +18,7 @@ rm -f "$REQUEST"
 printf '%s' "$REQUEST_ID" | grep -Eq '^[A-Za-z0-9_-]{8,80}$' || exit 1
 
 write_status() {
+  [ ! -L "$STATUS" ] || rm -f "$STATUS"
   python3 - "$STATUS" "$REQUEST_ID" "$1" "$2" <<'PY'
 import json,sys,datetime,os,tempfile
 file,request_id,state,message=sys.argv[1:]
